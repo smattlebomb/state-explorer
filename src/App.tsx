@@ -13,6 +13,8 @@ import { QuizScreen } from './screens/QuizScreen';
 import { ResultsScreen } from './screens/ResultsScreen';
 import { MatchSetupScreen } from './screens/MatchSetupScreen';
 import { MatchScreen } from './screens/MatchScreen';
+import type { MatchMode } from './lib/matchStorage';
+import { nextRegionId } from './lib/matchGame';
 import { TestSetupScreen } from './screens/TestSetupScreen';
 import { ProgressScreen } from './screens/ProgressScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
@@ -63,7 +65,7 @@ export type Screen =
   | { name: 'setup-test' }
   // Match (school-test numbered blanks). Settings and bests live in `state-explorer:match:v1`.
   | { name: 'match-setup' }
-  | { name: 'match'; region: Region['id']; game: number }
+  | { name: 'match'; region: Region['id']; mode: MatchMode; game: number }
   | { name: 'quiz'; mode: QuizMode; region: Region['id']; practice: boolean; test?: boolean; game: number }
   | { name: 'results'; mode: QuizMode; region: Region['id']; practice: boolean; test?: boolean; summary: RoundSummary }
   | { name: 'world'; start?: WorldStart }
@@ -183,16 +185,18 @@ export default function App() {
       content = <SetupScreen mode={screen.mode} data={data} update={update} onHome={home} onStart={(region, practice) => play(screen.mode, region, practice)} />;
       break;
     case 'match-setup':
-      content = <MatchSetupScreen onHome={home} onStart={(region) => go({ name: 'match', region, game: Date.now() })} />;
+      content = <MatchSetupScreen onHome={home} onStart={(region, mode) => go({ name: 'match', region, mode, game: Date.now() })} />;
       break;
     case 'match':
       content = (
         <MatchScreen
           key={screen.game}
           regionId={screen.region}
+          mode={screen.mode}
           data={data}
           onHome={home}
-          onAgain={() => go({ name: 'match', region: screen.region, game: Date.now() })}
+          onAgain={() => go({ name: 'match', region: screen.region, mode: screen.mode, game: Date.now() })}
+          onNextRegion={() => go({ name: 'match', region: nextRegionId(screen.region), mode: 'test', game: Date.now() })}
           onOtherRegion={() => go({ name: 'match-setup' })}
         />
       );

@@ -230,3 +230,9 @@ J. **Screen tests use jsdom plus React's `act`**, with a ~60-line helper (`src/t
 - **Logic and tests:** `lib/matchNumbers.ts`, `matchAnswer.ts`, `matchGame.ts`, `matchStorage.ts` (+ tests) and `screens/Match.test.tsx`.
 - **Not touched:** stars, streaks, mastery, `state-explorer:v1`. US states only (no Canada/world Match).
 - **Hands-on check:** on a real iPad, drag a tile with a finger into a blank and onto a Northeast callout box, try a second finger during a drag, and type in a blank with the keyboard open in portrait.
+
+### Match: Practice and Test modes
+- **Done:** Practice | Test switch on the Match picker (remembered in `state-explorer:match:v1`). Practice = instant check, locks in green, no Check button. Test = neutral blanks, **Grade** (confirm if blanks are empty), X / N + percent, map green/red, Retake / Next region.
+- **Saved Test results** per region: `tests[region] = { best, last, attempts }`, where best/last are `{ correct, total, wordBank, date (ISO) }`. Practice only bumps `plays`. Old `instantFeedback` / `best` fields from the first release are ignored. Shown as badges on the picker.
+- **Also:** postal abbreviations and short forms accepted when typing; portrait map gets more height for small regions.
+- **Hands-on check:** Test on a real iPad, especially dragging and typing in portrait.

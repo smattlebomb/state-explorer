@@ -7,7 +7,7 @@ import { MatchSetupScreen } from './MatchSetupScreen';
 import { MatchScreen } from './MatchScreen';
 import App from '../App';
 import { emptyData } from '../lib/storage';
-import { MATCH_STORAGE_KEY, loadMatchData } from '../lib/matchStorage';
+import { emptyMatchData, loadMatchData, saveMatchData, withTestResult } from '../lib/matchStorage';
 
 vi.mock('../lib/celebrate', () => ({ bigCelebration: vi.fn(), burstAt: vi.fn(), prefersReducedMotion: () => true }));
 
@@ -36,9 +36,9 @@ describe('Match on Home and the region picker', () => {
     view = render(<MatchSetupScreen onHome={() => {}} onStart={onStart} />);
     const c = view.container;
     for (const l of ['All 50', 'Northeast', 'Southeast', 'Midwest', 'Southwest', 'West']) expect(c.textContent).toContain(l);
-    expect(c.textContent).not.toMatch(/Practice|Quiz/);
+    expect(c.textContent).not.toMatch(/Quiz/);
     click(button(c, /Northeast/));
-    expect(onStart).toHaveBeenCalledWith('northeast');
+    expect(onStart).toHaveBeenCalledWith('northeast', 'practice');
   });
 
   it('App: Home → Match → Northeast shows 11 numbered blanks and a map with badges', () => {
@@ -52,26 +52,117 @@ describe('Match on Home and the region picker', () => {
   });
 });
 
-function game(region: 'northeast' | 'southwest' = 'southwest') {
-  const spies = { home: vi.fn(), again: vi.fn(), other: vi.fn() };
-  view = render(<MatchScreen regionId={region} data={emptyData()} onHome={spies.home} onAgain={spies.again} onOtherRegion={spies.other} />);
+function game(region: 'northeast' | 'southwest' = 'southwest', mode: 'practice' | 'test' = 'practice') {
+  const spies = { home: vi.fn(), again: vi.fn(), other: vi.fn(), next: vi.fn() };
+  view = render(<MatchScreen regionId={region} mode={mode} data={emptyData()} onHome={spies.home} onAgain={spies.again} onOtherRegion={spies.other} onNextRegion={spies.next} />);
   return { c: view.container, ...spies };
 }
 
-describe('Match toggles', () => {
-  it('default ON/ON and persist in the match key only', () => {
-    const { c } = game();
-    expect(sw(c, 'Word bank').getAttribute('aria-checked')).toBe('true');
-    expect(sw(c, 'Instant feedback').getAttribute('aria-checked')).toBe('true');
-    click(sw(c, 'Word bank'));
-    click(sw(c, 'Instant feedback'));
-    expect(loadMatchData()).toMatchObject({ wordBank: false, instantFeedback: false });
-    expect(localStorage.getItem(MATCH_STORAGE_KEY)).toBeTruthy();
+describe('Match mode and toggles', () => {
+  it('picker: Practice by default; choosing Test is remembered and passed to onStart', () => {
+    const onStart = vi.fn();
+    view = render(<MatchSetupScreen onHome={() => {}} onStart={onStart} />);
+    const radio = (n: RegExp) => button(view!.container, n)!;
+    expect(radio(/Practice/).getAttribute('aria-checked')).toBe('true');
+    click(radio(/Test/));
+    expect(loadMatchData().mode).toBe('test');
+    click(button(view.container, /Midwest/));
+    expect(onStart).toHaveBeenCalledWith('midwest', 'test');
+    view.unmount();
+    view = render(<MatchSetupScreen onHome={() => {}} onStart={onStart} />);
+    expect(button(view.container, /Test/)!.getAttribute('aria-checked')).toBe('true');
     expect(localStorage.getItem('state-explorer:v1')).toBeNull();
+  });
+
+  it('picker shows saved Test badges per region', () => {
+    saveMatchData(withTestResult(emptyMatchData(), 'northeast', 8, 11, true, '2026-12-08T12:00:00.000Z'));
+    view = render(<MatchSetupScreen onHome={() => {}} onStart={() => {}} />);
+    const ne = button(view.container, /Northeast/)!;
+    expect(ne.textContent).toContain('Best 8/11');
+    expect(ne.textContent).toContain('73%');
+    expect(ne.textContent).toContain('1 try');
+    expect(button(view.container, /Southeast/)!.textContent).toContain('not tested yet');
+  });
+
+  it('shows the mode in the header; no Instant feedback toggle; Word bank persists', () => {
+    const { c } = game('southwest', 'test');
+    expect(c.querySelector('h1')!.textContent).toContain('Test');
+    expect(sw(c, 'Instant feedback')).toBeNull();
+    expect(sw(c, 'Word bank').getAttribute('aria-checked')).toBe('true');
+    click(sw(c, 'Word bank'));
+    expect(loadMatchData().wordBank).toBe(false);
     view!.unmount();
-    const again = game();
-    expect(sw(again.c, 'Word bank').getAttribute('aria-checked')).toBe('false');
-    expect(sw(again.c, 'Instant feedback').getAttribute('aria-checked')).toBe('false');
+    expect(game('southwest', 'practice').c.querySelector('h1')!.textContent).toContain('Practice');
+  });
+});
+
+describe('Match Test mode', () => {
+  it('has no instant checking or locking; tiles sit neutral and can be moved back', () => {
+    const { c } = game('southwest', 'test');
+    click(tile(c, 'Arizona'));
+    click(rows(c)[0]); // right tile in the right blank
+    expect(rows(c)[0].textContent).toContain('Arizona');
+    expect(rows(c)[0].textContent).not.toContain('✓');
+    expect(rows(c)[0].className).not.toContain('green');
+    click(tile(c, 'Texas'));
+    click(rows(c)[1]); // wrong tile stays too
+    expect(rows(c)[1].textContent).toContain('Texas');
+    click(rows(c)[1]);
+    expect(tile(c, 'Texas')).toBeTruthy();
+    expect(button(c, /Check answers/)).toBeUndefined();
+  });
+
+  it('Grade with every blank filled grades at once: score, percent, revealed names, saved result', () => {
+    const { c } = game('southwest', 'test');
+    for (const [i, name] of ['Arizona', 'New Mexico', 'Texas', 'Oklahoma'].entries()) {
+      click(tile(c, name));
+      click(rows(c)[i]);
+    }
+    click(button(c, /Grade/));
+    expect(c.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(c.textContent).toContain('2 / 4');
+    expect(c.textContent).toContain('50%');
+    expect(rows(c)[2].textContent).toContain('Oklahoma'); // revealed
+    expect(rows(c)[3].textContent).toContain('Texas');
+    expect(button(c, /Retake/)).toBeTruthy();
+    expect(button(c, /Next region/)).toBeTruthy();
+    const t = loadMatchData().tests.southwest;
+    expect(t).toMatchObject({ attempts: 1, best: { correct: 2, total: 4, wordBank: true }, last: { correct: 2, total: 4 } });
+    expect(t.last.date).toMatch(/^\d{4}-\d\d-\d\dT/);
+    expect(loadMatchData().plays).toEqual({});
+  });
+
+  it('Grade with empty blanks asks first; Keep going cancels, Grade grades', () => {
+    const { c } = game('southwest', 'test');
+    click(tile(c, 'Arizona'));
+    click(rows(c)[0]);
+    click(button(c, /Grade/));
+    expect(c.textContent).toContain('Some blanks are empty. Grade anyway?');
+    click(button(c, 'Keep going'));
+    expect(c.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(loadMatchData().tests.southwest).toBeUndefined();
+    click(button(c, /Grade/));
+    click(button(c, /^Grade$/));
+    expect(c.textContent).toContain('1 / 4');
+    expect(loadMatchData().tests.southwest.attempts).toBe(1);
+  });
+
+  it('Retake and Next region buttons call back; Practice results do not save a Test', () => {
+    const { c, again, next } = game('southwest', 'test');
+    click(button(c, /Grade/));
+    click(button(c, /^Grade$/));
+    click(button(c, /Retake/));
+    click(button(c, /Next region/));
+    expect([again.mock.calls.length, next.mock.calls.length]).toEqual([1, 1]);
+    view!.unmount();
+    const p = game('southwest', 'practice');
+    for (const [i, name] of ['Arizona', 'New Mexico', 'Oklahoma', 'Texas'].entries()) {
+      click(tile(p.c, name));
+      click(rows(p.c)[i]);
+    }
+    expect(p.c.textContent).toContain('Play again');
+    expect(loadMatchData().tests.southwest.attempts).toBe(1);
+    expect(loadMatchData().plays.southwest).toBe(1);
   });
 });
 
@@ -98,9 +189,8 @@ describe('Match play: word bank', () => {
     expect(tile(c, 'Texas').getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('without instant feedback a wrong tile stays until returned; Check answers grades and reveals', () => {
-    const { c } = game();
-    click(sw(c, 'Instant feedback'));
+  it('in Test a wrong tile stays until returned; Grade grades and reveals', () => {
+    const { c } = game('southwest', 'test');
     click(tile(c, 'Texas'));
     click(rows(c)[0]); // Texas into blank 1 (wrong)
     expect(rows(c)[0].textContent).toContain('Texas');
@@ -108,14 +198,15 @@ describe('Match play: word bank', () => {
     expect(tile(c, 'Texas')).toBeTruthy();
     click(tile(c, 'Texas'));
     click(rows(c)[0]);
-    click(button(c, /Check answers/));
+    click(button(c, /Grade/));
+    click(button(c, /^Grade$/));
     expect(c.textContent).toContain('0 / 4');
     expect(rows(c)[0].textContent).toContain('Arizona'); // revealed
     expect(rows(c)[0].textContent).toContain('Texas'); // her wrong answer, struck through
-    expect(c.textContent).toContain('Play again');
+    expect(c.textContent).toContain('Retake');
   });
 
-  it('finishing every blank shows a perfect result and the result buttons work', () => {
+  it('Practice: finishing every blank shows a perfect result and the result buttons work', () => {
     const { c, again, other, home } = game();
     for (const [i, name] of ['Arizona', 'New Mexico', 'Oklahoma', 'Texas'].entries()) {
       click(tile(c, name));
@@ -124,11 +215,12 @@ describe('Match play: word bank', () => {
     expect(c.textContent).toContain('4 / 4');
     expect(c.textContent).toContain('Perfect');
     expect(rows(c)).toHaveLength(4); // list stays visible
+    expect(button(c, /Check answers|Grade/)).toBeUndefined();
     click(button(c, /Play again/));
     click(button(c, /Pick another region/));
     click(button(c, /^🏠 Home$/));
     expect([again, other, home].map((f) => f.mock.calls.length)).toEqual([1, 1, 1]);
-    expect(loadMatchData().best.southwest).toEqual({ correct: 4, total: 4 });
+    expect(loadMatchData().plays.southwest).toBe(1);
   });
 });
 
@@ -170,22 +262,20 @@ describe('Match play: typed answers', () => {
     expect(inputs(c)).toHaveLength(3);
   });
 
-  it('typed + Check answers, with a variant like "n mexico" not accepted but "New  Mexico" accepted', () => {
-    const { c } = game();
+  it('typed in Test: sloppy spacing and short forms are accepted when graded', () => {
+    const { c } = game('southwest', 'test');
     click(sw(c, 'Word bank'));
-    click(sw(c, 'Instant feedback'));
     typeInto(inputs(c)[0], 'arizona');
     typeInto(inputs(c)[1], 'New   Mexico');
     typeInto(inputs(c)[2], 'Kansas');
-    click(button(c, /Check answers/));
-    expect(c.textContent).toContain('2 / 4');
+    typeInto(inputs(c)[3], 'tex.');
+    click(button(c, /Grade/));
+    expect(c.textContent).toContain('3 / 4');
     expect(rows(c)[2].textContent).toContain('Oklahoma'); // revealed
-    expect(rows(c)[3].textContent).toContain('Texas'); // blank revealed
   });
 
   it('switching the word bank mid-game keeps filled blanks sensibly and never crashes', () => {
-    const { c } = game();
-    click(sw(c, 'Instant feedback'));
+    const { c } = game('southwest', 'test');
     click(tile(c, 'Texas'));
     click(rows(c)[3]);
     click(sw(c, 'Word bank')); // → typed

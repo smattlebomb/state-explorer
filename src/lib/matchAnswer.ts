@@ -19,12 +19,54 @@ export function normalizeAnswer(raw: string): string {
   return words.join(' ');
 }
 
-/** Does `input` name the state `abbr`? */
+/** Letters only, lowercase: "N.J." → "nj", "W. Va" → "wva". */
+const squash = (s: string) => s.toLowerCase().replace(/[^a-z]/g, '');
+
+/** Common short forms (besides the postal abbreviation), punctuation-insensitive. */
+export const SHORT_FORMS: Readonly<Record<string, readonly string[]>> = {
+  AL: ['Ala'],
+  AZ: ['Ariz'],
+  AR: ['Ark'],
+  CA: ['Calif', 'Cal'],
+  CO: ['Colo'],
+  CT: ['Conn'],
+  DE: ['Del'],
+  FL: ['Fla'],
+  IL: ['Ill'],
+  IN: ['Ind'],
+  KS: ['Kan', 'Kans'],
+  MA: ['Mass'],
+  MI: ['Mich'],
+  MN: ['Minn'],
+  MS: ['Miss'],
+  MT: ['Mont'],
+  NE: ['Neb', 'Nebr'],
+  NV: ['Nev'],
+  NC: ['N Car', 'N Carolina', 'North Car'],
+  ND: ['N Dak', 'N Dakota', 'North Dak'],
+  OK: ['Okla'],
+  OR: ['Ore', 'Oreg'],
+  PA: ['Penn', 'Penna'],
+  SC: ['S Car', 'S Carolina', 'South Car'],
+  SD: ['S Dak', 'S Dakota', 'South Dak'],
+  TN: ['Tenn'],
+  TX: ['Tex'],
+  VT: ['Verm'],
+  WA: ['Wash'],
+  WV: ['W Va', 'W Virginia', 'West Va'],
+  WI: ['Wis', 'Wisc'],
+  WY: ['Wyo'],
+};
+
+/** Does `input` name the state `abbr`? Full name, postal abbreviation or a common short form. */
 export function isMatch(input: string, abbr: string): boolean {
   const info = STATE_BY_ABBR.get(abbr);
   if (!info) return false;
   const a = normalizeAnswer(input);
-  return a !== '' && a === normalizeAnswer(info.name);
+  if (a === '') return false;
+  if (a === normalizeAnswer(info.name)) return true;
+  const sq = squash(input);
+  return [abbr, ...(SHORT_FORMS[abbr] ?? [])].some((f) => squash(f) === sq);
 }
 
 export type BlankResult = 'correct' | 'wrong' | 'blank';

@@ -18,9 +18,11 @@ import {
   sweep,
   toBank,
   toTyped,
+  filledCount,
+  gradeAction,
   type MatchState,
 } from '../lib/matchGame';
-import { loadMatchData, saveMatchData, withMatchResult, type MatchData } from '../lib/matchStorage';
+import { loadMatchData, saveMatchData, withPractice, withTestResult, type MatchData, type MatchMode } from '../lib/matchStorage';
 import { bigCelebration } from '../lib/celebrate';
 import { soundCorrect, soundFanfare, soundWrong } from '../lib/sound';
 import { speak } from '../lib/speech';
@@ -28,10 +30,12 @@ import type { SavedData } from '../lib/storage';
 
 interface Props {
   regionId: Region['id'];
+  mode: MatchMode;
   data: SavedData;
   onHome: () => void;
   onAgain: () => void;
   onOtherRegion: () => void;
+  onNextRegion: () => void;
 }
 
 /** Pixels a finger must travel before a press on a tile becomes a drag (below that it's a tap). */
@@ -74,7 +78,10 @@ function NumBadge({ n, tone }: { n: number; tone?: 'ok' | 'bad' }) {
   return <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-base font-black tabular-nums ${cls}`}>{n}</span>;
 }
 
-export function MatchScreen({ regionId, data, onHome, onAgain, onOtherRegion }: Props) {
+export function MatchScreen({ regionId, mode, data, onHome, onAgain, onOtherRegion, onNextRegion }: Props) {
+  const isTest = mode === 'test';
+  // Practice checks each blank as it is filled; Test only grades when she taps Grade.
+  const instantFeedback = !isTest;
   const region = getRegion(regionId);
   const { regionColors } = data.settings;
   const geo = getMapGeometry();
@@ -92,7 +99,7 @@ export function MatchScreen({ regionId, data, onHome, onAgain, onOtherRegion }: 
   const [settings, setSettings] = useState<MatchData>(loadMatchData);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
-  const { wordBank, instantFeedback } = settings;
+  const { wordBank } = settings;
   const updateSettings = useCallback((fn: (d: MatchData) => MatchData) => {
     const next = fn(settingsRef.current);
     settingsRef.current = next;
@@ -114,6 +121,7 @@ export function MatchScreen({ regionId, data, onHome, onAgain, onOtherRegion }: 
   const [ghost, setGhost] = useState<{ tile: string; x: number; y: number } | null>(null);
   const [target, setTarget] = useState<Target>(null);
   const graded = grade !== null;
+  const [confirming, setConfirming] = useState(false);
 
   const mapApi = useRef<MapApi>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -131,18 +139,19 @@ export function MatchScreen({ regionId, data, onHome, onAgain, onOtherRegion }: 
     const g = gradeBlanks(order, answersOf(gameRef.current));
     setGrade(g);
     setSelected(null);
-    updateSettings((d) => withMatchResult(d, regionId, g.correct, g.total));
+    updateSettings((d) => (isTest ? withTestResult(d, regionId, g.correct, g.total, d.wordBank, new Date().toISOString()) : withPractice(d, regionId)));
+    setConfirming(false);
     if (g.correct === g.total) {
       bigCelebration();
       soundFanfare();
       speak('Perfect! You matched them all!');
     }
-  }, [order, regionId, updateSettings]);
+  }, [order, regionId, isTest, updateSettings]);
 
   // Instant feedback: the round is over as soon as every blank is locked in.
   useEffect(() => {
-    if (!grade && game.locked.length === order.length) finish();
-  }, [game.locked.length, grade, order.length, finish]);
+    if (!isTest && !grade && game.locked.length === order.length) finish();
+  }, [game.locked.length, grade, order.length, finish, isTest]);
 
   const lockedOk = (id: string) => {
     soundCorrect();
@@ -183,13 +192,10 @@ export function MatchScreen({ regionId, data, onHome, onAgain, onOtherRegion }: 
     apply(s);
   };
 
-  const setInstant = (on: boolean) => {
-    updateSettings((d) => ({ ...d, instantFeedback: on }));
-    if (on && !graded) {
-      const r = sweep(gameRef.current);
-      apply(r.state);
-      if (r.wrong > 0) soundWrong();
-    }
+  const onGrade = () => {
+    if (graded) return;
+    if (gradeAction(filledCount(gameRef.current), order.length) === 'grade') finish();
+    else setConfirming(true);
   };
 
   // ----- dragging a tile (pointer events + pointer capture) -----
@@ -268,7 +274,7 @@ export function MatchScreen({ regionId, data, onHome, onAgain, onOtherRegion }: 
 
   // ----- display -----
   const bankTiles = availableTiles(game);
-  const filled = order.filter((id) => isLocked(game, id) || game.placed[id] || game.typed[id]?.trim()).length;
+  const filled = filledCount(game);
 
   const tone = (id: string): 'ok' | 'bad' | undefined =>
     grade ? (grade.results[id] === 'correct' ? 'ok' : 'bad') : isLocked(game, id) ? 'ok' : undefined;
@@ -282,7 +288,10 @@ export function MatchScreen({ regionId, data, onHome, onAgain, onOtherRegion }: 
   }, [order, grade, game.locked]);
   const missedLabels = useMemo(() => (grade ? order.filter((id) => grade.results[id] !== 'correct') : []), [grade, order]);
 
-  const fillFor = (id: string) => (numberTone.get(id) === 'ok' ? '#86efac' : baseFill(id, regionColors));
+  const fillFor = (id: string) => {
+    const t = numberTone.get(id);
+    return t === 'ok' ? '#86efac' : t === 'bad' ? '#fda4af' : baseFill(id, regionColors);
+  };
   const hoverMap = target?.kind === 'map' ? target.id : null;
 
   const cols = landscape ? (order.length > 12 ? 2 : 1) : order.length > 24 ? 3 : order.length > 5 ? 2 : 1;
@@ -380,26 +389,29 @@ export function MatchScreen({ regionId, data, onHome, onAgain, onOtherRegion }: 
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-lg shadow-[0_2px_0_#94a3b8]">🏠</span>
         </button>
         <h1 className="min-w-0 flex-1 truncate text-xl font-black text-slate-800 sm:text-2xl">
-          🧩 <span className="max-[900px]:hidden">Match · </span>{region.label}
+          🧩 <span className="max-[900px]:hidden">Match · </span>
+          {region.label}
+          <span className="ml-2 rounded-full bg-white/80 px-2 py-0.5 text-sm font-extrabold text-slate-600">{isTest ? '📝 Test' : '🎈 Practice'}</span>
           <span className="ml-2 text-base font-extrabold text-slate-500">
             {graded ? `${grade.correct} / ${grade.total}` : `${filled} / ${order.length}`}
           </span>
         </h1>
         <MiniSwitch label="Word bank" checked={wordBank} onChange={setWordBank} />
-        <MiniSwitch label="Instant feedback" checked={instantFeedback} onChange={setInstant} />
-        {!graded && (
+        {isTest && !graded && (
           <button
             type="button"
-            onClick={finish}
-            className="my-0.5 min-h-11 rounded-full bg-green-500 px-4 text-base font-extrabold text-white shadow-[0_3px_0_#15803d] active:translate-y-0.5 active:shadow-none"
+            onClick={onGrade}
+            className={`my-0.5 min-h-11 rounded-full px-4 text-base font-extrabold text-white active:translate-y-0.5 active:shadow-none ${
+              filled >= order.length ? 'bg-green-500 shadow-[0_3px_0_#15803d]' : 'bg-slate-400 shadow-[0_3px_0_#64748b]'
+            }`}
           >
-            ✔ Check answers
+            ✔ Grade
           </button>
         )}
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col landscape:flex-row">
-        <div className="relative h-[44%] min-h-0 shrink-0 px-1 landscape:h-auto landscape:flex-1">
+        <div className={`relative min-h-0 shrink-0 px-1 landscape:h-auto landscape:flex-1 ${order.length <= 12 ? 'h-[54%]' : 'h-[40%]'}`}>
           <USMap
             apiRef={mapApi}
             fillFor={fillFor}
@@ -423,24 +435,54 @@ export function MatchScreen({ regionId, data, onHome, onAgain, onOtherRegion }: 
               <p className="text-center text-3xl font-black text-slate-800">
                 {perfect ? '🎉 ' : ''}
                 {grade.correct} / {grade.total}
+                {isTest && <span className="ml-2 text-2xl text-slate-500">{Math.round((grade.correct / grade.total) * 100)}%</span>}
               </p>
               <p className="text-center text-base font-bold text-slate-600">
-                {perfect ? 'Perfect! You matched every state!' : 'Nice work! The right names are in the list. Red numbers are the ones to practice.'}
+                {perfect
+                  ? 'Perfect! You matched every state!'
+                  : isTest
+                    ? 'Green states are right. Red ones show the correct name in the list.'
+                    : 'Nice work! The right names are in the list.'}
               </p>
               <div className="mt-2 flex flex-wrap justify-center gap-2">
-                <BigButton variant="success" className="min-h-12! px-5! text-lg!" onClick={onAgain}>
-                  🔁 Play again
-                </BigButton>
-                <BigButton variant="secondary" className="min-h-12! px-5! text-lg!" onClick={onOtherRegion}>
-                  🗺️ Pick another region
-                </BigButton>
+                {isTest ? (
+                  <>
+                    <BigButton variant="success" className="min-h-12! px-5! text-lg!" onClick={onAgain}>
+                      🔁 Retake
+                    </BigButton>
+                    <BigButton variant="primary" className="min-h-12! px-5! text-lg!" onClick={onNextRegion}>
+                      ➡️ Next region
+                    </BigButton>
+                  </>
+                ) : (
+                  <>
+                    <BigButton variant="success" className="min-h-12! px-5! text-lg!" onClick={onAgain}>
+                      🔁 Play again
+                    </BigButton>
+                    <BigButton variant="secondary" className="min-h-12! px-5! text-lg!" onClick={onOtherRegion}>
+                      🗺️ Pick another region
+                    </BigButton>
+                  </>
+                )}
                 <BigButton variant="secondary" className="min-h-12! px-5! text-lg!" onClick={onHome}>
                   🏠 Home
                 </BigButton>
               </div>
             </section>
           ) : (
-            wordBank && (
+            <>
+              {confirming && (
+                <section role="alertdialog" aria-label="Grade anyway?" className="mb-2 flex flex-wrap items-center justify-center gap-2 rounded-2xl bg-amber-100 p-2 ring-2 ring-amber-400">
+                  <p className="text-base font-extrabold text-amber-900">Some blanks are empty. Grade anyway?</p>
+                  <button type="button" onClick={finish} className="min-h-11 rounded-full bg-green-500 px-4 text-base font-extrabold text-white shadow-[0_3px_0_#15803d]">
+                    Grade
+                  </button>
+                  <button type="button" onClick={() => setConfirming(false)} className="min-h-11 rounded-full bg-white px-4 text-base font-extrabold text-slate-700 shadow-[0_3px_0_#94a3b8]">
+                    Keep going
+                  </button>
+                </section>
+              )}
+              {wordBank && (
               <section aria-label="Word bank" className="mb-2 rounded-2xl bg-white/70 p-2">
                 <p className="mb-1 text-xs font-extrabold tracking-wide text-slate-500 uppercase">
                   Word bank · {bankTiles.length} left
@@ -465,10 +507,11 @@ export function MatchScreen({ regionId, data, onHome, onAgain, onOtherRegion }: 
                       {stateName(t)}
                     </button>
                   ))}
-                  {bankTiles.length === 0 && <span className="py-2 text-sm font-bold text-slate-500">All names placed{instantFeedback ? '' : ' — tap Check answers!'}</span>}
+                  {bankTiles.length === 0 && <span className="py-2 text-sm font-bold text-slate-500">All names placed{isTest ? ' — tap Grade!' : ''}</span>}
                 </div>
               </section>
-            )
+              )}
+            </>
           )}
 
           <ol className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, auto)`, gridAutoFlow: 'column' }}>

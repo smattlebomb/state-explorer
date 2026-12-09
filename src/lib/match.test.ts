@@ -3,8 +3,8 @@ import { REGIONS, REGION_STATES } from '../data/regions';
 import { SMALL_STATES } from '../data/states';
 import { getMapGeometry } from './geo';
 import { matchOrder, numberMap, separateBadges } from './matchNumbers';
-import { gradeBlanks, isMatch, normalizeAnswer, shuffle, shuffledBank } from './matchAnswer';
-import { answersOf, availableTiles, newGame, placeTile, returnTile, setTyped, submitTyped, sweep, toBank, toTyped } from './matchGame';
+import { SHORT_FORMS, gradeBlanks, isMatch, normalizeAnswer, shuffle, shuffledBank } from './matchAnswer';
+import { nextRegionId, gradeAction, filledCount, answersOf, availableTiles, newGame, placeTile, returnTile, setTyped, submitTyped, sweep, toBank, toTyped } from './matchGame';
 
 const geo = getMapGeometry();
 const orderOf = (ids: readonly string[]) => matchOrder(ids.map((id) => ({ id, centroid: geo.byId.get(id)!.centroid })));
@@ -84,6 +84,65 @@ describe('answer normalizing and matching', () => {
     expect(isMatch('Dakota', 'ND')).toBe(false);
     expect(isMatch('', 'TX')).toBe(false);
     expect(isMatch('   ', 'TX')).toBe(false);
+  });
+});
+
+describe('short forms', () => {
+  it.each([
+    ['NJ', 'NJ'], ['N.J.', 'NJ'], ['Mass', 'MA'], ['Mass.', 'MA'], ['Penn', 'PA'], ['Conn', 'CT'], ['Calif', 'CA'], ['Fla.', 'FL'],
+    ['Tenn', 'TN'], ['Mich', 'MI'], ['Minn', 'MN'], ['Wis', 'WI'], ['Wash', 'WA'], ['Ore', 'OR'], ['Ariz', 'AZ'], ['Colo', 'CO'],
+    ['Okla', 'OK'], ['Ark', 'AR'], ['Ala', 'AL'], ['Miss', 'MS'], ['Ky', 'KY'], ['La', 'LA'], ['Ga', 'GA'], ['Va', 'VA'],
+    ['W. Va', 'WV'], ['W.Va.', 'WV'], ['N. Dak', 'ND'], ['S Car', 'SC'], ['  mAsS  ', 'MA'],
+  ])('%s → %s', (input, abbr) => expect(isMatch(input, abbr)).toBe(true));
+
+  it('does not cross states', () => {
+    expect(isMatch('Mass', 'MD')).toBe(false);
+    expect(isMatch('Va', 'WV')).toBe(false);
+    expect(isMatch('W. Va', 'VA')).toBe(false);
+    expect(isMatch('Miss', 'MO')).toBe(false);
+    expect(isMatch('Ind', 'IL')).toBe(false);
+    expect(isMatch('Mi', 'MN')).toBe(false);
+  });
+
+  it('every accepted form (postal or short) belongs to exactly one state', () => {
+    const seen = new Map<string, string>();
+    for (const abbr of REGION_STATES.west.concat(REGION_STATES.northeast, REGION_STATES.southeast, REGION_STATES.midwest, REGION_STATES.southwest)) {
+      for (const f of [abbr, ...(SHORT_FORMS[abbr] ?? [])]) {
+        const k = f.toLowerCase().replace(/[^a-z]/g, '');
+        expect(seen.get(k) ?? abbr, k).toBe(abbr);
+        seen.set(k, abbr);
+      }
+    }
+  });
+});
+
+describe('Test mode helpers', () => {
+  it('next region follows picker order and wraps', () => {
+    expect(REGIONS.map((r) => r.id)).toEqual(['all', 'northeast', 'southeast', 'midwest', 'southwest', 'west']);
+    expect(nextRegionId('all')).toBe('northeast');
+    expect(nextRegionId('northeast')).toBe('southeast');
+    expect(nextRegionId('southwest')).toBe('west');
+    expect(nextRegionId('west')).toBe('all');
+  });
+
+  it('Grade grades at once when full, asks first when something is empty', () => {
+    expect(gradeAction(4, 4)).toBe('grade');
+    expect(gradeAction(3, 4)).toBe('confirm');
+    expect(gradeAction(0, 4)).toBe('confirm');
+  });
+
+  it('filledCount ignores blank typed text', () => {
+    let g = newGame(['ME', 'NY', 'PA']);
+    g = setTyped(g, 'ME', '   ');
+    g = setTyped(g, 'NY', 'x');
+    g = placeTile(g, 'PA', 'PA', false).state;
+    expect(filledCount(g)).toBe(2);
+  });
+
+  it('without instant checking, a right tile just sits in its blank (no lock)', () => {
+    const r = placeTile(newGame(['ME', 'NY']), 'ME', 'ME', false);
+    expect(r.result).toBe('placed');
+    expect(r.state.locked).toEqual([]);
   });
 });
 

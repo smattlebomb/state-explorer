@@ -1,4 +1,5 @@
 /** Match: the pure game state (tiles, blanks, typed answers) and its transitions. */
+import { REGIONS, type Region } from '../data/regions';
 import { stateName } from '../data/states';
 import { isMatch, shuffledBank } from './matchAnswer';
 
@@ -122,4 +123,20 @@ export function answersOf(s: MatchState): Record<string, string> {
     else if (s.typed[blank]) out[blank] = s.typed[blank];
   }
   return out;
+}
+
+/** The region after `id` in picker order (All 50 → Northeast → … → West → All 50). */
+export function nextRegionId(id: Region['id']): Region['id'] {
+  const i = REGIONS.findIndex((r) => r.id === id);
+  return REGIONS[(i + 1) % REGIONS.length].id;
+}
+
+/** How many blanks have something in them (typed text counts only if not blank). */
+export function filledCount(s: MatchState): number {
+  return s.order.filter((b) => isLocked(s, b) || s.placed[b] || s.typed[b]?.trim()).length;
+}
+
+/** Test "Grade" button: grade right away when every blank is filled, otherwise ask first. */
+export function gradeAction(filled: number, total: number): 'grade' | 'confirm' {
+  return filled >= total ? 'grade' : 'confirm';
 }
