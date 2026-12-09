@@ -16,6 +16,7 @@ const MODES = [
   { key: 'learn', emoji: '🔍', title: 'Learn', sub: 'Tap states to hear their names', next: null, color: 'bg-sky-500 shadow-[0_8px_0_#0369a1]' },
   { key: 'find', emoji: '👆', title: 'Find It', sub: 'Can you find the state?', next: 'Choose your states ➜', color: 'bg-orange-500 shadow-[0_8px_0_#c2410c]' },
   { key: 'name', emoji: '🔤', title: 'Name It', sub: 'What state is glowing?', next: 'Choose your states ➜', color: 'bg-violet-500 shadow-[0_8px_0_#6d28d9]' },
+  { key: 'match', emoji: '🧩', title: 'Match', sub: 'Match each number to its state', next: 'Choose your states ➜', color: 'bg-teal-600 shadow-[0_8px_0_#0f766e]' },
 ] as const;
 
 /** Screen for "start Find It in this region now", using the current Quiz/Practice choice. */
@@ -374,12 +375,12 @@ function UsaHome({ data, go, onLayer, capitals }: { data: SavedData; go: (s: Scr
 
       <SuggestionCard data={data} go={go} />
 
-      <div className="mt-6 grid w-full max-w-4xl gap-5 landscape:grid-cols-3 portrait:grid-cols-1">
+      <div className="mt-6 grid w-full max-w-4xl grid-cols-1 gap-5 min-[700px]:grid-cols-2">
         {MODES.map((m) => (
           <button
             key={m.key}
             type="button"
-            onClick={() => go(m.key === 'learn' ? { name: 'learn' } : { name: 'setup', mode: m.key })}
+            onClick={() => go(m.key === 'learn' ? { name: 'learn' } : m.key === 'match' ? { name: 'match-setup' } : { name: 'setup', mode: m.key })}
             className={`flex min-h-32 items-center gap-4 rounded-[2rem] px-6 py-5 text-left text-white transition active:translate-y-1.5 active:shadow-none landscape:flex-col landscape:text-center ${m.color}`}
           >
             <span className="text-6xl">{m.emoji}</span>

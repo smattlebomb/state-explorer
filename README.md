@@ -11,6 +11,11 @@ The home screen has a top-level **🌍 Geography** / **🔢 Math** subject switc
   1. **Shape:** the state's outline on its own card, to match against the map.
   2. **Region:** the state's whole region is shaded, with "It's in the West, the left side of the map."
 - **Name It**: one state glows. Pick its name from 4 big buttons.
+- **🧩 Match** (USA Geography home): like a school map test. Pick All 50 or a region. The map shows that region zoomed in, with a numbered badge on each state (read north to south, west to east; the tiny Northeast states keep their number inside their callout box, ascending down the stack). Beside or below the map is a list of numbered blanks.
+  - **Word bank** (on by default): name tiles to drag into a blank, or tap a tile then tap a blank. You can also drop a tile on the state (or callout box) on the map. Tap a filled blank to take the name back.
+  - Word bank off: type each name (no autocorrect). Case, extra spaces, periods and "N." / "S." / "W." for North / South / West are accepted.
+  - **Instant feedback** (on by default): a right answer locks in green with a ✓, a wrong one gently shakes and goes back. Off: fill everything, then tap **Check answers** for a score like 7 / 9 with the right names shown for misses. Check answers also works with instant feedback on.
+  - Both toggles and best scores live in their own key, `state-explorer:match:v1`. Match never changes stars, streaks or mastery.
 - **📝 Test:** a big card on the home screen. All 50 states, in a random order, for Find It or Name It. One try per state, no hints, and no right/wrong feedback until the end. Zoom still works (a pinch or pan never counts as an answer). You can stop with a confirm. The results show x/50 and a percent, a map colored green/red, and a list of misses (what you picked vs the right answer). Your best completed score is saved on My Map.
 - **Quiz or Practice:** the setup screen before Find It or Name It has two big buttons.
   - **🏆 Quiz** is graded: stars, streak, mastery and an end-of-round score.

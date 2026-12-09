@@ -223,3 +223,10 @@ J. **Screen tests use jsdom plus React's `act`**, with a ~60-line helper (`src/t
 - Multiple player profiles for siblings.
 - A parent view with per-state history, and export/import of progress.
 - A Playwright smoke test once a browser is available.
+
+## Match game (school-test format)
+
+- **Done:** 🧩 Match on the USA Geography home. Region picker, then a numbered map (USMap `numbers` / `numberTone` / `hover` props, default off) with a list of numbered blanks. Word bank (drag with pointer events or tap-tap, plus drop on the map via `hitTest` and the callout boxes) or typed answers; instant feedback or Check answers. Settings and best scores are in `state-explorer:match:v1` only.
+- **Logic and tests:** `lib/matchNumbers.ts`, `matchAnswer.ts`, `matchGame.ts`, `matchStorage.ts` (+ tests) and `screens/Match.test.tsx`.
+- **Not touched:** stars, streaks, mastery, `state-explorer:v1`. US states only (no Canada/world Match).
+- **Hands-on check:** on a real iPad, drag a tile with a finger into a blank and onto a Northeast callout box, try a second finger during a drag, and type in a blank with the keyboard open in portrait.

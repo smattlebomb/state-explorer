@@ -11,6 +11,8 @@ import { SetupScreen } from './screens/SetupScreen';
 import { LearnScreen } from './screens/LearnScreen';
 import { QuizScreen } from './screens/QuizScreen';
 import { ResultsScreen } from './screens/ResultsScreen';
+import { MatchSetupScreen } from './screens/MatchSetupScreen';
+import { MatchScreen } from './screens/MatchScreen';
 import { TestSetupScreen } from './screens/TestSetupScreen';
 import { ProgressScreen } from './screens/ProgressScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
@@ -59,6 +61,9 @@ export type Screen =
   | { name: 'settings' }
   | { name: 'setup'; mode: QuizMode }
   | { name: 'setup-test' }
+  // Match (school-test numbered blanks). Settings and bests live in `state-explorer:match:v1`.
+  | { name: 'match-setup' }
+  | { name: 'match'; region: Region['id']; game: number }
   | { name: 'quiz'; mode: QuizMode; region: Region['id']; practice: boolean; test?: boolean; game: number }
   | { name: 'results'; mode: QuizMode; region: Region['id']; practice: boolean; test?: boolean; summary: RoundSummary }
   | { name: 'world'; start?: WorldStart }
@@ -176,6 +181,21 @@ export default function App() {
       break;
     case 'setup':
       content = <SetupScreen mode={screen.mode} data={data} update={update} onHome={home} onStart={(region, practice) => play(screen.mode, region, practice)} />;
+      break;
+    case 'match-setup':
+      content = <MatchSetupScreen onHome={home} onStart={(region) => go({ name: 'match', region, game: Date.now() })} />;
+      break;
+    case 'match':
+      content = (
+        <MatchScreen
+          key={screen.game}
+          regionId={screen.region}
+          data={data}
+          onHome={home}
+          onAgain={() => go({ name: 'match', region: screen.region, game: Date.now() })}
+          onOtherRegion={() => go({ name: 'match-setup' })}
+        />
+      );
       break;
     case 'setup-test':
       content = (

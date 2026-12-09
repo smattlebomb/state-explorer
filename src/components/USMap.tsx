@@ -18,6 +18,7 @@ import {
 } from '../lib/mapZoom';
 import { regionFills } from '../lib/regionColors';
 import { SMALL_STATES } from '../data/states';
+import { separateBadges } from '../lib/matchNumbers';
 import { CapitalDot, type CapitalMark } from './CapitalDot';
 import { ZOOM_CLUSTER_CLASS, ZOOM_WRAP_CLASS } from './zoomControls';
 
@@ -53,7 +54,12 @@ const MAX_TAP_MOVE_PX = 24;
 export interface MapApi {
   /** Client (screen) coordinates of a state's visual center (its callout box for tiny states). */
   screenPoint: (abbr: string) => { x: number; y: number } | null;
+  /** Which state (or callout box) is under a client point, with the same near-miss tolerance as taps. Null if none or off the map. */
+  hitAt: (clientX: number, clientY: number) => string | null;
 }
+
+/** Screen size (px) of a number badge's radius in Match. */
+const BADGE_PX = 13;
 
 export interface USMapProps {
   /** Fill color for each state. */
@@ -81,6 +87,12 @@ export interface USMapProps {
   className?: string;
   /** Capital dot + name (capitals games / Learn). Optional; the state games don't use it. */
   capital?: CapitalMark | null;
+  /** Match: draw a number badge on each of these states (inside the callout box for tiny states). Off by default. */
+  numbers?: ReadonlyMap<string, number>;
+  /** Match: badge color per state (green = locked in, red = missed). */
+  numberTone?: ReadonlyMap<string, 'ok' | 'bad'>;
+  /** Match: state highlighted while a tile is dragged over it. */
+  hover?: string | null;
 }
 
 function boundsOf(shapes: StateShape[], extra: { x: number; y: number; w: number; h: number }[]) {
@@ -142,6 +154,34 @@ function StateLabel({ s, offsetY = 0 }: { s: StateShape; offsetY?: number }) {
   );
 }
 
+/** Callout name when the box also holds a number badge: the name uses the space right of it. */
+function NumberedCalloutName({ c, name }: { c: Callout; name: string }) {
+  const fontSize = 13;
+  const w = c.w - 40;
+  const fits = textWidth(name, fontSize) <= w;
+  return (
+    <text className="map-label" textAnchor="middle" fontSize={fontSize} fill="#0f172a" x={c.x + 36 + w / 2} y={c.y + c.h / 2 + fontSize * 0.35} {...(fits ? {} : { textLength: w, lengthAdjust: 'spacingAndGlyphs' })}>
+      {name}
+    </text>
+  );
+}
+
+const BADGE_TONES = { ok: { fill: '#16a34a', text: '#ffffff' }, bad: { fill: '#e11d48', text: '#ffffff' }, none: { fill: '#ffffff', text: '#0f172a' } };
+
+/** Match number badge: a white (or green / red) disc with a bold number. */
+function NumberBadge({ x, y, r, n, tone }: { x: number; y: number; r: number; n: number; tone?: 'ok' | 'bad' }) {
+  const t = BADGE_TONES[tone ?? 'none'];
+  const fs = r * (n >= 10 ? 1.08 : 1.28);
+  return (
+    <g data-badge={n}>
+      <circle cx={x} cy={y} r={r} fill={t.fill} stroke="#0f172a" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+      <text x={x} y={y + fs * 0.35} textAnchor="middle" fontSize={fs} fontWeight={900} fill={t.text}>
+        {n}
+      </text>
+    </g>
+  );
+}
+
 function CheckBadge({ x, y, r = 13 }: { x: number; y: number; r?: number }) {
   return (
     <g className="pop-in-svg">
@@ -173,6 +213,9 @@ export function USMap({
   apiRef,
   className = '',
   capital = null,
+  numbers,
+  numberTone,
+  hover = null,
 }: USMapProps) {
   const geo = getMapGeometry();
   const svgRef = useRef<SVGSVGElement>(null);
@@ -227,6 +270,21 @@ export function USMap({
     return () => el.removeEventListener('touchmove', stop);
   }, []);
 
+  // Match number badges keep a constant on-screen size, so we need the rendered map size.
+  const [box, setBox] = useState<{ w: number; h: number } | null>(null);
+  useEffect(() => {
+    const el = svgRef.current;
+    if (!numbers || !el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      const r = el.getBoundingClientRect();
+      setBox((b) => (b && Math.abs(b.w - r.width) < 1 && Math.abs(b.h - r.height) < 1 ? b : { w: r.width, h: r.height }));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [!!numbers]); // eslint-disable-line react-hooks/exhaustive-deps -- only (un)observe when numbers mode toggles
+  const baseScale = box && box.w > 0 && box.h > 0 ? meetScale(box.w, box.h, baseViewBox) || 0.55 : 0.55;
+  const badgeR = Math.round((BADGE_PX / baseScale) * 2) / 2;
+
   const svgBox = () => {
     const svg = svgRef.current;
     if (!svg) return null;
@@ -237,9 +295,20 @@ export function USMap({
   const hitShapes = useMemo(() => geo.shapes.filter((s) => !tappable || tappable.has(s.id)), [geo, tappable]);
   const hitBoxes = useMemo(() => callouts.filter((c) => !tappable || tappable.has(c.id)), [callouts, tappable]);
 
+  const hitAt = (clientX: number, clientY: number): string | null => {
+    const svg = svgRef.current;
+    const ctm = svg?.getScreenCTM();
+    if (!svg || !ctm) return null;
+    const r = svg.getBoundingClientRect();
+    if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) return null;
+    const pt = new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse());
+    return hitTest([pt.x, pt.y], hitShapes, TAP_TOLERANCE_PX / ctm.a, hitBoxes);
+  };
+
   useImperativeHandle(
     apiRef,
     () => ({
+      hitAt,
       screenPoint: (abbr: string) => {
         const svg = svgRef.current;
         const ctm = svg?.getScreenCTM();
@@ -251,7 +320,8 @@ export function USMap({
         return { x: p.x, y: p.y };
       },
     }),
-    [geo, calloutById],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- hitAt reads refs and these memo inputs
+    [geo, calloutById, hitShapes, hitBoxes],
   );
 
   const handleDown = (e: PointerEvent<SVGSVGElement>) => {
@@ -361,6 +431,19 @@ export function USMap({
   const wrongShape = wrong ? geo.byId.get(wrong.id) : undefined;
   const fillOf = (id: string) => (id === pulse ? COLORS.target : fillFor(id));
   const labelSet = new Set(labels);
+
+  // Match badges: callout states number inside their box; the rest sit on their centroid, nudged apart.
+  const badges = useMemo(() => {
+    if (!numbers) return [];
+    const list = [...numbers.keys()]
+      .filter((id) => !calloutById.has(id) && geo.byId.has(id))
+      .map((id) => {
+        const c = geo.byId.get(id)!.centroid;
+        return { id, x: c[0], y: c[1] - (labelSet.has(id) ? badgeR * 0.9 : 0) };
+      });
+    return separateBadges(list, badgeR);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- labelSet is derived from `labels`
+  }, [numbers, calloutById, geo, badgeR, labels]);
 
   const atMin = zoom.k <= MIN_SCALE + 1e-6;
   const atMax = zoom.k >= MAX_SCALE - 1e-6;
@@ -474,7 +557,11 @@ export function USMap({
         const hasBadge = correctShape?.id === id;
         return (
           <g key={`label-${id}`}>
-            {c ? <CalloutLabel c={c} name={s.name} /> : <StateLabel s={s} offsetY={hasBadge ? 12 : 0} />}
+            {c ? (
+              numbers?.has(id) ? <NumberedCalloutName c={c} name={s.name} /> : <CalloutLabel c={c} name={s.name} />
+            ) : (
+              <StateLabel s={s} offsetY={hasBadge ? 12 : numbers?.has(id) ? badgeR * 0.9 : 0} />
+            )}
           </g>
         );
       })}
@@ -487,6 +574,29 @@ export function USMap({
         })()}
 
       {capital && <CapitalDot mark={capital} px={1.3} />}
+
+      {hover && (
+        <g style={{ pointerEvents: 'none' }}>
+          {calloutById.get(hover) ? (
+            <rect x={calloutById.get(hover)!.x - 3} y={calloutById.get(hover)!.y - 3} width={calloutById.get(hover)!.w + 6} height={calloutById.get(hover)!.h + 6} rx={14} fill="none" stroke={COLORS.target} strokeWidth={4} vectorEffect="non-scaling-stroke" />
+          ) : (
+            geo.byId.get(hover) && <path d={geo.byId.get(hover)!.d} fill="rgba(249,115,22,0.25)" stroke={COLORS.target} strokeWidth={4} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          )}
+        </g>
+      )}
+
+      {numbers && (
+        <g style={{ pointerEvents: 'none' }}>
+          {badges.map((b) => (
+            <NumberBadge key={b.id} x={b.x} y={b.y} r={badgeR} n={numbers.get(b.id)!} tone={numberTone?.get(b.id)} />
+          ))}
+          {callouts
+            .filter((c) => numbers.has(c.id))
+            .map((c) => (
+              <NumberBadge key={c.id} x={c.x + 19} y={c.y + c.h / 2} r={Math.min(badgeR, 19)} n={numbers.get(c.id)!} tone={numberTone?.get(c.id)} />
+            ))}
+        </g>
+      )}
     </svg>
       <div className={ZOOM_CLUSTER_CLASS}>
         <button
