@@ -243,3 +243,6 @@ J. **Screen tests use jsdom plus React's `act`**, with a ~60-line helper (`src/t
 - **Tests:** `screens/Restart.test.tsx` (Match Test, 50-state Name It Test, math).
 - **Caveat:** answers already given mid-round keep their per-answer mastery updates (not rolled back).
 
+### Match: shuffled numbering
+- **Done:** each Match round assigns numbers to states at random (`shuffledNumbering` in `lib/matchNumbers.ts`), computed on `MatchScreen` mount, so first start, Restart, Play again, Retake and Next region all reshuffle. Blanks still list 1..N; the word bank shuffles independently. Re-shuffles if identical to the previous round's numbering for that region.
+- **Memory:** the last numbering per region is saved as `numbering` in `state-explorer:match:v1` (defensive parse; tests/plays/settings untouched). `matchOrder` (geographic) is kept for tests only.

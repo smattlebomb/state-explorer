@@ -9,6 +9,7 @@
  */
 import { SMALL_STATES } from '../data/states';
 import type { Pt } from './hittest';
+import { shuffle } from './matchAnswer';
 
 export interface Placed {
   id: string;
@@ -93,4 +94,21 @@ export function separateBadges(badges: readonly Badge[], r: number, fixed: Reado
     if (!moved) break;
   }
   return out;
+}
+
+/**
+ * A fresh random numbering of `ids` (index 0 = number 1). With 2+ states it is
+ * never identical to `prev` (the previous round's numbering), so a restart always
+ * visibly changes the numbers.
+ */
+export function shuffledNumbering(ids: readonly string[], prev?: readonly string[] | null, rng: () => number = Math.random): string[] {
+  if (ids.length < 2) return [...ids];
+  const same = (a: readonly string[]) => !!prev && prev.length === a.length && a.every((x, i) => x === prev[i]);
+  for (let tries = 0; tries < 20; tries++) {
+    const s = shuffle(ids, rng);
+    if (!same(s)) return s;
+  }
+  // Pathological rng: rotate by one, which always differs for 2+ distinct ids.
+  const s = shuffle(ids, rng);
+  return same(s) ? [...s.slice(1), s[0]] : s;
 }

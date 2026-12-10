@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { REGIONS, REGION_STATES } from '../data/regions';
 import { SMALL_STATES } from '../data/states';
 import { getMapGeometry } from './geo';
-import { matchOrder, numberMap, separateBadges } from './matchNumbers';
+import { matchOrder, numberMap, separateBadges, shuffledNumbering } from './matchNumbers';
 import { SHORT_FORMS, gradeBlanks, isMatch, normalizeAnswer, shuffle, shuffledBank } from './matchAnswer';
 import { nextRegionId, gradeAction, filledCount, answersOf, availableTiles, newGame, placeTile, returnTile, setTyped, submitTyped, sweep, toBank, toTyped } from './matchGame';
 
@@ -248,5 +248,33 @@ describe('match game state', () => {
     g = placeTile(g, 'PA', 'NY', false).state;
     g = setTyped(g, 'WV', 'virginia');
     expect(answersOf(g)).toEqual({ ME: 'Maine', NY: 'Pennsylvania', WV: 'virginia' });
+  });
+});
+
+describe('shuffled numbering', () => {
+  const ids = REGION_STATES.northeast;
+  const seq = (n: number) => { let s = n; return () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296); };
+  it('is a permutation of the region and differs across restarts', () => {
+    const rng = seq(7);
+    let prev: string[] | null = null;
+    for (let i = 0; i < 20; i++) {
+      const o = shuffledNumbering(ids, prev, rng);
+      expect([...o].sort()).toEqual([...ids].sort());
+      if (prev) expect(o).not.toEqual(prev);
+      prev = o;
+    }
+  });
+  it('re-shuffles when the draw equals the previous numbering', () => {
+    expect(shuffledNumbering(['A', 'B'], ['A', 'B'], () => 0.999)).toEqual(['B', 'A']);
+    expect(shuffledNumbering(['A'], ['A'])).toEqual(['A']);
+  });
+  it('grades by number: a tile in blank k is right for the state numbered k', () => {
+    const o = shuffledNumbering(ids, null, seq(3));
+    const nums = numberMap(o);
+    const g = newGame(o);
+    const k = 3;
+    expect(nums.get(o[k - 1])).toBe(k);
+    expect(placeTile(g, o[k - 1], o[k - 1], true).result).toBe('locked');
+    expect(placeTile(g, o[k], o[k - 1], true).result).toBe('wrong');
   });
 });

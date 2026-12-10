@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { MATCH_STORAGE_KEY, emptyMatchData, loadMatchData, parseMatchData, saveMatchData, withPractice, withTestResult } from './matchStorage';
+import { MATCH_STORAGE_KEY, emptyMatchData, loadMatchData, parseMatchData, saveMatchData, withNumbering, withPractice, withTestResult } from './matchStorage';
 
 describe('match settings storage', () => {
   beforeEach(() => localStorage.clear());
 
   it('defaults: word bank ON, Practice mode, nothing saved', () => {
     expect(loadMatchData()).toEqual(emptyMatchData());
-    expect(emptyMatchData()).toMatchObject({ wordBank: true, mode: 'practice', tests: {}, plays: {} });
+    expect(emptyMatchData()).toMatchObject({ wordBank: true, mode: 'practice', tests: {}, plays: {}, numbering: {} });
   });
 
   it('remembers the last mode and word bank in its own key', () => {
@@ -22,7 +22,7 @@ describe('match settings storage', () => {
     expect(parseMatchData('[]')).toEqual(emptyMatchData());
     expect(parseMatchData('{"wordBank":false}')).toMatchObject({ wordBank: false, mode: 'practice' });
     const old = parseMatchData('{"version":1,"wordBank":false,"instantFeedback":false,"best":{"west":{"correct":9,"total":11}},"plays":{"west":2}}');
-    expect(old).toEqual({ version: 1, wordBank: false, mode: 'practice', tests: {}, plays: { west: 2 } });
+    expect(old).toEqual({ version: 1, wordBank: false, mode: 'practice', tests: {}, plays: { west: 2 }, numbering: {} });
     expect(old).not.toHaveProperty('instantFeedback');
     expect(old).not.toHaveProperty('best');
   });
@@ -79,5 +79,30 @@ describe('Test results per region', () => {
     const p = withPractice(withPractice(withPractice(t, 'west'), 'west'), 'all');
     expect(p.tests).toEqual(t.tests);
     expect(p.plays).toEqual({ west: 2, all: 1 });
+  });
+});
+
+describe('numbering memory', () => {
+  beforeEach(() => localStorage.clear());
+  it('round-trips, keeps test results, and ignores junk', async () => {
+    const { withNumbering } = await import('./matchStorage');
+    const d = withNumbering(withTestResult(emptyMatchData(), 'west', 3, 4, true, '2026-12-08T10:00:00.000Z'), 'west', ['CA', 'OR']);
+    saveMatchData(d);
+    const back = loadMatchData();
+    expect(back.numbering.west).toEqual(['CA', 'OR']);
+    expect(back.tests.west.best.correct).toBe(3);
+    expect(parseMatchData('{"numbering":{"a":[1,2],"b":["X","X"],"c":"no","d":["TX"]}}').numbering).toEqual({ d: ['TX'] });
+  });
+});
+
+describe('numbering memory', () => {
+  beforeEach(() => localStorage.clear());
+  it('round-trips, keeps test results, and ignores junk', () => {
+    const d = withNumbering(withTestResult(emptyMatchData(), 'west', 3, 4, true, '2026-12-08T10:00:00.000Z'), 'west', ['CA', 'OR']);
+    saveMatchData(d);
+    const back = loadMatchData();
+    expect(back.numbering.west).toEqual(['CA', 'OR']);
+    expect(back.tests.west.best.correct).toBe(3);
+    expect(parseMatchData('{"numbering":{"a":[1,2],"b":["X","X"],"c":"no","d":["TX"]}}').numbering).toEqual({ d: ['TX'] });
   });
 });

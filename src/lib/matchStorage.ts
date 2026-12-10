@@ -36,10 +36,12 @@ export interface MatchData {
   tests: Record<string, TestRecord>;
   /** Finished Practice rounds per region id. */
   plays: Record<string, number>;
+  /** The last round's numbering per region id (index 0 = number 1), so a restart never repeats it. */
+  numbering: Record<string, string[]>;
 }
 
 export function emptyMatchData(): MatchData {
-  return { version: 1, wordBank: true, mode: 'practice', tests: {}, plays: {} };
+  return { version: 1, wordBank: true, mode: 'practice', tests: {}, plays: {}, numbering: {} };
 }
 
 function parseAttempt(v: unknown): TestAttempt | null {
@@ -73,7 +75,13 @@ export function parseMatchData(raw: string | null): MatchData {
     if (d.plays && typeof d.plays === 'object') {
       for (const [k, v] of Object.entries(d.plays as Record<string, unknown>)) if (typeof v === 'number' && Number.isFinite(v) && v >= 0) plays[k] = Math.floor(v);
     }
-    return { version: 1, wordBank: d.wordBank !== false, mode: d.mode === 'test' ? 'test' : 'practice', tests, plays };
+    const numbering: Record<string, string[]> = {};
+    if (d.numbering && typeof d.numbering === 'object' && !Array.isArray(d.numbering)) {
+      for (const [k, v] of Object.entries(d.numbering as Record<string, unknown>)) {
+        if (Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'string') && new Set(v).size === v.length) numbering[k] = v as string[];
+      }
+    }
+    return { version: 1, wordBank: d.wordBank !== false, mode: d.mode === 'test' ? 'test' : 'practice', tests, plays, numbering };
   } catch {
     return base;
   }
@@ -106,4 +114,9 @@ export function withTestResult(d: MatchData, region: string, correct: number, to
   const prev = d.tests[region];
   const better = !prev || correct / total > prev.best.correct / prev.best.total;
   return { ...d, tests: { ...d.tests, [region]: { best: better ? attempt : prev.best, last: attempt, attempts: (prev?.attempts ?? 0) + 1 } } };
+}
+
+/** Remember this round's numbering for a region (read back by the next round). */
+export function withNumbering(d: MatchData, region: string, order: readonly string[]): MatchData {
+  return { ...d, numbering: { ...d.numbering, [region]: [...order] } };
 }

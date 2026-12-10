@@ -4,7 +4,7 @@ import { stateName } from '../data/states';
 import { USMap, baseFill, type MapApi } from '../components/USMap';
 import { BigButton } from '../components/ui';
 import { getMapGeometry } from '../lib/geo';
-import { matchOrder, numberMap } from '../lib/matchNumbers';
+import { numberMap, shuffledNumbering } from '../lib/matchNumbers';
 import { gradeBlanks, type Grade } from '../lib/matchAnswer';
 import {
   answersOf,
@@ -22,7 +22,7 @@ import {
   gradeAction,
   type MatchState,
 } from '../lib/matchGame';
-import { loadMatchData, saveMatchData, withPractice, withTestResult, type MatchData, type MatchMode } from '../lib/matchStorage';
+import { loadMatchData, saveMatchData, withNumbering, withPractice, withTestResult, type MatchData, type MatchMode } from '../lib/matchStorage';
 import { RestartButton } from '../components/Restart';
 import { bigCelebration } from '../lib/celebrate';
 import { soundCorrect, soundFanfare, soundWrong } from '../lib/sound';
@@ -89,10 +89,13 @@ export function MatchScreen({ regionId, mode, data, onHome, onRestart, onAgain, 
   const geo = getMapGeometry();
   const landscape = useLandscape();
 
-  const order = useMemo(
-    () => matchOrder(region.states.map((id) => ({ id, centroid: geo.byId.get(id)!.centroid }))),
-    [region, geo],
-  );
+  // A fresh random number-to-state assignment every round (this screen remounts per round),
+  // never identical to the previous round's numbering for this region (kept in the match save).
+  const order = useMemo(() => {
+    const prev = loadMatchData().numbering[region.id];
+    const valid = prev && prev.length === region.states.length && prev.every((id) => region.states.includes(id));
+    return shuffledNumbering(region.states, valid ? prev : null);
+  }, [region]);
   const numbers = useMemo(() => numberMap(order), [order]);
   const regionSet = useMemo(() => new Set(region.states), [region]);
   const dim = useMemo(() => new Set(geo.shapes.filter((s) => !regionSet.has(s.id)).map((s) => s.id)), [geo, regionSet]);
@@ -108,6 +111,8 @@ export function MatchScreen({ regionId, mode, data, onHome, onRestart, onAgain, 
     setSettings(next);
     saveMatchData(next);
   }, []);
+
+  useEffect(() => updateSettings((d) => withNumbering(d, region.id, order)), [updateSettings, region.id, order]);
 
   const [game, setGame] = useState<MatchState>(() => newGame(order));
   const gameRef = useRef(game);

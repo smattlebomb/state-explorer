@@ -5,14 +5,25 @@ import { button, click, render, type Rendered } from '../test/render';
 import { HomeScreen } from './HomeScreen';
 import { MatchSetupScreen } from './MatchSetupScreen';
 import { MatchScreen } from './MatchScreen';
+import { REGION_STATES } from '../data/regions';
 import App from '../App';
 import { emptyData } from '../lib/storage';
 import { emptyMatchData, loadMatchData, saveMatchData, withTestResult } from '../lib/matchStorage';
 
+// Most tests below assume blank 1.. = the region's listed order; `shuffleOn` lets the shuffle tests use the real thing.
+const flags = vi.hoisted(() => ({ shuffleOn: false }));
+vi.mock('../lib/matchNumbers', async (orig) => {
+  const m = await orig<typeof import('../lib/matchNumbers')>();
+  return { ...m, shuffledNumbering: (...a: Parameters<typeof m.shuffledNumbering>) => (flags.shuffleOn ? m.shuffledNumbering(...a) : [...a[0]]) };
+});
+
 vi.mock('../lib/celebrate', () => ({ bigCelebration: vi.fn(), burstAt: vi.fn(), prefersReducedMotion: () => true }));
 
 let view: Rendered | null = null;
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  flags.shuffleOn = false;
+});
 afterEach(() => {
   view?.unmount();
   view = null;
@@ -283,5 +294,26 @@ describe('Match play: typed answers', () => {
     click(sw(c, 'Word bank')); // → bank again
     expect(rows(c)[3].textContent).toContain('Texas');
     expect(tile(c, 'Texas')).toBeUndefined();
+  });
+});
+
+describe('Match shuffles the numbering every round', () => {
+  const blankOrder = (c: Element) => rows(c).map((r) => r.getAttribute('data-blank'));
+  it('remounting (Restart / Play again / Retake / Next region) gives a different numbering and remembers it; results are untouched', () => {
+    flags.shuffleOn = true;
+    saveMatchData(withTestResult(emptyMatchData(), 'northeast', 8, 11, true, '2026-12-08T12:00:00.000Z'));
+    let prev: (string | null)[] | null = null;
+    for (let i = 0; i < 6; i++) {
+      const { c } = game('northeast', i % 2 ? 'test' : 'practice');
+      const o = blankOrder(c);
+      expect([...o].sort()).toEqual([...REGION_STATES.northeast].sort());
+      if (prev) expect(o).not.toEqual(prev);
+      expect(loadMatchData().numbering.northeast).toEqual(o);
+      prev = o;
+      view!.unmount();
+      view = null;
+    }
+    expect(loadMatchData().tests.northeast.best.correct).toBe(8);
+    expect(loadMatchData().tests.northeast.attempts).toBe(1);
   });
 });
