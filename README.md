@@ -251,3 +251,7 @@ scripts/
   probe-geo.mjs       prints projected state positions (dev helper)
   build-world-topo.mjs, build-canada-topo.mjs   rebuild the simplified world / Canada map files
 ```
+
+## ↺ Restart
+
+Every play screen (Learn and region tour, Find It, Name It, the 50-state Test, Match Practice/Test, the World, Canada and State/Province/Country games including capitals, Capitals Learn, the World, Canada and Counties maps, and the math flashcards and quiz) has a small **↺ Restart** button right of 🏠 Home. It starts the round over from the very beginning with the same settings (fresh shuffle, answers cleared, map back to its framed view). If anything has been answered or placed it first asks "Start this round over?" (Restart / Keep going). It never touches saved stars, streaks, mastery, bests or Match Test results, and an abandoned Test is not recorded.

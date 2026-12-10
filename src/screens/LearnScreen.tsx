@@ -19,6 +19,7 @@ interface Props {
   data: SavedData;
   update: UpdateData;
   onHome: () => void;
+  onRestart: () => void;
   /** Start straight into a tour of this region (e.g. from the home-screen suggestion). */
   initialTour?: RegionId;
   /** Jump to Find It with this region. */
@@ -44,7 +45,7 @@ function introSpeech(region: RegionId): string {
   return `This is the ${r.label}. It's ${REGION_COMPASS[region]}. It has ${r.states.length} states. Let's meet them!`;
 }
 
-export function LearnScreen({ data, update, onHome, initialTour, onPlay, onCounties }: Props) {
+export function LearnScreen({ data, update, onHome, onRestart, initialTour, onPlay, onCounties }: Props) {
   const [mode, setMode] = useState<'explore' | 'tour'>(initialTour ? 'tour' : 'explore');
   const [tour, setTour] = useState<Tour | null>(() => (initialTour ? startTour(initialTour) : null));
   const [selected, setSelected] = useState<string | null>(null);
@@ -180,6 +181,8 @@ export function LearnScreen({ data, update, onHome, initialTour, onPlay, onCount
     <main className="flex h-full flex-col">
       <TopBar
         onHome={onHome}
+        onRestart={onRestart}
+        hasProgress={selected !== null || kept.length > 0 || (!!tour && tour.step >= 0) || mode !== (initialTour ? 'tour' : 'explore')}
         right={
           <>
             {narration && (info || intro) && (

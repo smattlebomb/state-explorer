@@ -14,12 +14,14 @@ interface Props {
   onHome: () => void;
   /** Back to the world map (when she drilled in from there). */
   onBack?: () => void;
+  /** Start the screen over (initial view). */
+  onRestart?: () => void;
   /** Explored provinces from the Canada progress store (session-only if not given). */
   explored?: readonly string[];
   onExplore?: (abbr: string) => void;
 }
 
-export function CanadaScreen({ data, onHome, onBack, explored: savedExplored, onExplore }: Props) {
+export function CanadaScreen({ data, onHome, onRestart, onBack, explored: savedExplored, onExplore }: Props) {
   const [geo, setGeo] = useState<CanadaGeometry | null>(null);
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
@@ -70,6 +72,8 @@ export function CanadaScreen({ data, onHome, onBack, explored: savedExplored, on
     <main className="flex h-full flex-col">
       <TopBar
         onHome={onHome}
+        onRestart={onRestart}
+        hasProgress={selected !== null}
         right={
           <>
             {narration && info && (

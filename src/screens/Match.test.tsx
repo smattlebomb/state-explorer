@@ -53,8 +53,8 @@ describe('Match on Home and the region picker', () => {
 });
 
 function game(region: 'northeast' | 'southwest' = 'southwest', mode: 'practice' | 'test' = 'practice') {
-  const spies = { home: vi.fn(), again: vi.fn(), other: vi.fn(), next: vi.fn() };
-  view = render(<MatchScreen regionId={region} mode={mode} data={emptyData()} onHome={spies.home} onAgain={spies.again} onOtherRegion={spies.other} onNextRegion={spies.next} />);
+  const spies = { home: vi.fn(), restart: vi.fn(), again: vi.fn(), other: vi.fn(), next: vi.fn() };
+  view = render(<MatchScreen regionId={region} mode={mode} data={emptyData()} onHome={spies.home} onRestart={spies.restart} onAgain={spies.again} onOtherRegion={spies.other} onNextRegion={spies.next} />);
   return { c: view.container, ...spies };
 }
 

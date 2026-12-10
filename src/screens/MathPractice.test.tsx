@@ -18,7 +18,7 @@ let latest: MathData = emptyMathData();
 function Play({ ids, mode, onFinish = () => {}, kind = 'practice', init = {} }: { ids: string[]; mode: 'flip' | 'keypad' | 'choices'; onFinish?: (s: RoundSummary) => void; kind?: 'practice' | 'quiz'; init?: Partial<MathData> }) {
   const [m, setM] = useState<MathData>({ ...emptyMathData(), practiceMode: mode === 'choices' ? 'keypad' : mode, quizAnswerMode: mode === 'flip' ? 'keypad' : mode, ...init });
   latest = m;
-  return <MathPlayScreen kind={kind} ids={ids} math={m} updateMath={(fn) => setM((x) => fn(x))} onHome={() => {}} onFinish={onFinish} />;
+  return <MathPlayScreen kind={kind} ids={ids} math={m} updateMath={(fn) => setM((x) => fn(x))} onHome={() => {}} onRestart={() => {}} onFinish={onFinish} />;
 }
 
 const fact = (c: Element) => c.querySelector('[data-testid="math-fact"]')!.textContent;

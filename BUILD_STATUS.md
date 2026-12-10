@@ -236,3 +236,10 @@ J. **Screen tests use jsdom plus React's `act`**, with a ~60-line helper (`src/t
 - **Saved Test results** per region: `tests[region] = { best, last, attempts }`, where best/last are `{ correct, total, wordBank, date (ISO) }`. Practice only bumps `plays`. Old `instantFeedback` / `best` fields from the first release are ignored. Shown as badges on the picker.
 - **Also:** postal abbreviations and short forms accepted when typing; portrait map gets more height for small regions.
 - **Hands-on check:** Test on a real iPad, especially dragging and typing in portrait.
+
+## Restart button
+- **Done:** shared `components/Restart.tsx` (`RestartButton` with the 44px hit area / 32px circle, and `RestartConfirm`). `TopBar` takes `onRestart` + `hasProgress`; Match's custom header renders the same button. Each screen reports its own `hasProgress`; no progress restarts at once.
+- **How:** App keeps a `restartN` nonce included in each play screen's React `key`, so the screen remounts as a fresh round (new shuffle, map zoom reset). Math also reshuffles its card ids. Nothing is recorded on unmount, so abandoned Tests (50-state, layer, Match) leave no attempt or best.
+- **Tests:** `screens/Restart.test.tsx` (Match Test, 50-state Name It Test, math).
+- **Caveat:** answers already given mid-round keep their per-answer mastery updates (not rolled back).
+

@@ -69,10 +69,11 @@ interface Props {
   data: SavedData;
   update: UpdateData;
   onHome: () => void;
+  onRestart: () => void;
   onFinish: (s: RoundSummary) => void;
 }
 
-export function QuizScreen({ mode, regionId, practice, test = false, data, update, onHome, onFinish }: Props) {
+export function QuizScreen({ mode, regionId, practice, test = false, data, update, onHome, onRestart, onFinish }: Props) {
   const region = getRegion(regionId);
   const { regionColors, keepNames: keepNamesSetting, narration } = data.settings;
   const keepNames = keepNamesSetting && !test;
@@ -308,6 +309,8 @@ export function QuizScreen({ mode, regionId, practice, test = false, data, updat
     <main className="flex h-full flex-col">
       <TopBar
         onHome={test ? () => setQuitOpen(true) : onHome}
+        onRestart={onRestart}
+        hasProgress={round.index > 0 || round.results.length > 0 || round.triesUsed > 0 || round.hintsUsed > 0 || named.length > 0}
         right={
           <>
             <div className="hidden flex-col items-center gap-1 sm:flex">

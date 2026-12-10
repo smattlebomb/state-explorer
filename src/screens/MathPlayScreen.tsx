@@ -24,6 +24,7 @@ export interface MathPlayProps {
   math: MathData;
   updateMath: (fn: (m: MathData) => MathData) => void;
   onHome: () => void;
+  onRestart: () => void;
   onFinish: (summary: RoundSummary, ids: string[]) => void;
 }
 
@@ -32,7 +33,7 @@ export interface MathPlayProps {
  * timer unless she turns one on, gentle words on a miss, the answer and a
  * dot picture to learn from, and missed facts come back once at the end.
  */
-export function MathPlayScreen({ kind, ids, math, updateMath, onHome, onFinish }: MathPlayProps) {
+export function MathPlayScreen({ kind, ids, math, updateMath, onHome, onRestart, onFinish }: MathPlayProps) {
   const quiz = kind === 'quiz';
   const style: 'flip' | 'keypad' | 'choices' = quiz ? math.quizAnswerMode : math.practiceMode;
   const [round, setRound] = useState(() => createMathRound(kind, ids));
@@ -128,6 +129,8 @@ export function MathPlayScreen({ kind, ids, math, updateMath, onHome, onFinish }
     <main className="flex h-full flex-col overflow-y-auto pb-[env(safe-area-inset-bottom)]">
       <TopBar
         onHome={onHome}
+        onRestart={onRestart}
+        hasProgress={round.phase !== 'main' || round.index > 0 || round.status !== 'asking' || typed.length > 0 || flipped}
         right={
           <span className="whitespace-nowrap rounded-full bg-white/80 px-4 py-2 text-xl font-extrabold text-slate-600" aria-live="polite">
             {prog.retry ? `One more try · ${prog.number} of ${prog.total}` : `${prog.number} of ${prog.total}`}

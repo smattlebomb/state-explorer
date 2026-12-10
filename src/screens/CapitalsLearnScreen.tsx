@@ -13,6 +13,8 @@ interface Props {
   layer: AnyLayer;
   settings: Settings;
   onHome: () => void;
+  /** Start the screen over (initial view). */
+  onRestart?: () => void;
 }
 
 /**
@@ -21,7 +23,7 @@ interface Props {
  * (South Africa's three capitals, Bolivia's Sucre and La Paz…). It is its own
  * screen, so studying capitals never mixes with learning the places.
  */
-export function CapitalsLearnScreen({ layer, settings, onHome }: Props) {
+export function CapitalsLearnScreen({ layer, settings, onHome, onRestart }: Props) {
   const cfg = layerConfig(layer);
   const { lg, failed } = useLayerGeo(layer);
   const [scopeId, setScopeId] = useState('all');
@@ -78,6 +80,8 @@ export function CapitalsLearnScreen({ layer, settings, onHome }: Props) {
     <main className="flex h-full flex-col">
       <TopBar
         onHome={onHome}
+        onRestart={onRestart}
+        hasProgress={selected !== null || scopeId !== 'all'}
         right={
           narration && selected ? (
             <IconButton label="Say it again" onClick={() => sayIt(selected)}>

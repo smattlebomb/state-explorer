@@ -23,6 +23,7 @@ import {
   type MatchState,
 } from '../lib/matchGame';
 import { loadMatchData, saveMatchData, withPractice, withTestResult, type MatchData, type MatchMode } from '../lib/matchStorage';
+import { RestartButton } from '../components/Restart';
 import { bigCelebration } from '../lib/celebrate';
 import { soundCorrect, soundFanfare, soundWrong } from '../lib/sound';
 import { speak } from '../lib/speech';
@@ -33,6 +34,7 @@ interface Props {
   mode: MatchMode;
   data: SavedData;
   onHome: () => void;
+  onRestart: () => void;
   onAgain: () => void;
   onOtherRegion: () => void;
   onNextRegion: () => void;
@@ -78,7 +80,7 @@ function NumBadge({ n, tone }: { n: number; tone?: 'ok' | 'bad' }) {
   return <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-base font-black tabular-nums ${cls}`}>{n}</span>;
 }
 
-export function MatchScreen({ regionId, mode, data, onHome, onAgain, onOtherRegion, onNextRegion }: Props) {
+export function MatchScreen({ regionId, mode, data, onHome, onRestart, onAgain, onOtherRegion, onNextRegion }: Props) {
   const isTest = mode === 'test';
   // Practice checks each blank as it is filled; Test only grades when she taps Grade.
   const instantFeedback = !isTest;
@@ -388,6 +390,10 @@ export function MatchScreen({ regionId, mode, data, onHome, onAgain, onOtherRegi
         <button type="button" aria-label="Home" title="Home" onClick={onHome} className="flex h-11 w-11 shrink-0 items-center justify-center active:opacity-70">
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-lg shadow-[0_2px_0_#94a3b8]">🏠</span>
         </button>
+        <RestartButton
+          hasProgress={filled > 0 || graded || selected !== null || Object.values(game.typed).some((t) => t.length > 0)}
+          onRestart={onRestart}
+        />
         <h1 className="min-w-0 flex-1 truncate text-xl font-black text-slate-800 sm:text-2xl">
           🧩 <span className="max-[900px]:hidden">Match · </span>
           {region.label}

@@ -36,6 +36,8 @@ export interface WorldStart {
 interface Props {
   data: SavedData;
   onHome: () => void;
+  /** Start the screen over (initial view). */
+  onRestart?: () => void;
   /** Open the Canada provinces/territories map. */
   onOpenCanada: () => void;
   /** Open the existing USA Learn map (50 states). */
@@ -50,7 +52,7 @@ function continentOfSub(id: SubregionId): ContinentId {
   return SUBREGION_BY_ID.get(id)!.continent;
 }
 
-export function WorldScreen({ data, onHome, onOpenCanada, onOpenUSA, start, onExplore }: Props) {
+export function WorldScreen({ data, onHome, onRestart, onOpenCanada, onOpenUSA, start, onExplore }: Props) {
   const [geo, setGeo] = useState<WorldGeometry | null>(null);
   const [failed, setFailed] = useState(false);
   const [level, setLevel] = useState<WorldLevel>(start?.level ?? { kind: 'world' });
@@ -258,6 +260,8 @@ export function WorldScreen({ data, onHome, onOpenCanada, onOpenUSA, start, onEx
     <main className="flex h-full flex-col">
       <TopBar
         onHome={onHome}
+        onRestart={onRestart}
+        hasProgress={selected !== (start?.selected ?? null) || JSON.stringify(level) !== JSON.stringify(start?.level ?? { kind: 'world' })}
         right={
           <>
             {narration && (country || territory) && (

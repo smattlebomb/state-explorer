@@ -23,7 +23,7 @@ let latest: MathData = emptyMathData();
 function Quiz({ ids, init = {}, onFinish = () => {} }: { ids: string[]; init?: Partial<MathData>; onFinish?: (s: RoundSummary) => void }) {
   const [m, setM] = useState<MathData>({ ...emptyMathData(), ...init });
   latest = m;
-  return <MathPlayScreen kind="quiz" ids={ids} math={m} updateMath={(fn) => setM((x) => fn(x))} onHome={() => {}} onFinish={onFinish} />;
+  return <MathPlayScreen kind="quiz" ids={ids} math={m} updateMath={(fn) => setM((x) => fn(x))} onHome={() => {}} onRestart={() => {}} onFinish={onFinish} />;
 }
 const factText = (c: Element) => c.querySelector('[data-testid="math-fact"]')!.textContent!;
 const answerOf = (c: Element) => factText(c).split('×').map((x) => parseInt(x)).reduce((a, b) => a * b);

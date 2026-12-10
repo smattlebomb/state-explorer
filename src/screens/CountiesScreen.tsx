@@ -31,13 +31,15 @@ interface Props {
   onHome: () => void;
   /** Back to the 50-state Learn map. */
   onBack: () => void;
+  /** Start the screen over (initial view). */
+  onRestart?: () => void;
 }
 
 /**
  * Tap-to-explore US counties for one state at a time. Not graded: no stars,
  * no mastery, nothing saved. Tapping a different state switches to its counties.
  */
-export function CountiesScreen({ data, state: initialState, onHome, onBack }: Props) {
+export function CountiesScreen({ data, state: initialState, onHome, onRestart, onBack }: Props) {
   const usGeo = getMapGeometry();
   const [topo, setTopo] = useState<CountyTopology | null>(null);
   const [failed, setFailed] = useState(false);
@@ -166,6 +168,8 @@ export function CountiesScreen({ data, state: initialState, onHome, onBack }: Pr
     <main className="flex h-full flex-col">
       <TopBar
         onHome={onHome}
+        onRestart={onRestart}
+        hasProgress={selected !== null || state !== initialState}
         right={
           narration && county ? (
             <IconButton label="Say it again" onClick={() => speak(`${county.label}, ${stateInfo.name}`)}>

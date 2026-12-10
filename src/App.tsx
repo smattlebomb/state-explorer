@@ -35,6 +35,7 @@ import { bestQuizKey, loadMathData, mathWith, mathWithQuizScore, saveMathData, t
 import type { RoundKind, RoundSummary as MathSummary } from './lib/mathRound';
 import { factsForTables } from './lib/mathFacts';
 import { practiceSet } from './lib/mathMastery';
+import { shuffle } from './lib/srs';
 
 // The World and Canada screens (and their map data) load on demand, in their own chunks,
 // so the US app's first download doesn't grow.
@@ -141,6 +142,10 @@ export default function App() {
   const update: UpdateData = useCallback((fn) => setData((d) => fn(d)), []);
   const go = useCallback((s: Screen) => setScreen(s), []);
   const home = useCallback(() => setScreen({ name: 'home' }), []);
+  // ↺ Restart: bumping the nonce changes the play screen's React `key`, so it remounts as a brand-new round
+  // (fresh shuffle, cleared answers, map back to its framed view). Saved progress is never touched.
+  const [restartN, setRestartN] = useState(0);
+  const restart = useCallback(() => setRestartN((n) => n + 1), []);
 
   const play = (mode: QuizMode, region: Region['id'], practice: boolean, test = false) =>
     go({ name: 'quiz', mode, region, practice: test ? false : practice, test, game: Date.now() });
@@ -165,7 +170,8 @@ export default function App() {
     case 'learn':
       content = (
         <LearnScreen
-          key={screen.tour ?? 'explore'}
+          key={`${screen.tour ?? 'explore'}-${restartN}`}
+          onRestart={restart}
           data={data}
           update={update}
           onHome={home}
@@ -190,7 +196,8 @@ export default function App() {
     case 'match':
       content = (
         <MatchScreen
-          key={screen.game}
+          key={`${screen.game}-${restartN}`}
+          onRestart={restart}
           regionId={screen.region}
           mode={screen.mode}
           data={data}
@@ -214,7 +221,8 @@ export default function App() {
     case 'quiz':
       content = (
         <QuizScreen
-          key={screen.game}
+          key={`${screen.game}-${restartN}`}
+          onRestart={restart}
           mode={screen.mode}
           regionId={screen.region}
           practice={screen.practice}
@@ -243,6 +251,8 @@ export default function App() {
       content = (
         <Suspense fallback={<MapLoading />}>
           <WorldScreen
+            key={restartN}
+            onRestart={restart}
             data={data}
             onHome={home}
             start={screen.start}
@@ -256,7 +266,7 @@ export default function App() {
     case 'counties':
       content = (
         <Suspense fallback={<MapLoading text="Drawing the counties…" />}>
-          <CountiesScreen data={data} state={screen.state} onHome={home} onBack={() => go({ name: 'learn' })} />
+          <CountiesScreen key={restartN} onRestart={restart} data={data} state={screen.state} onHome={home} onBack={() => go({ name: 'learn' })} />
         </Suspense>
       );
       break;
@@ -284,7 +294,8 @@ export default function App() {
       content = (
         <Suspense fallback={<MapLoading />}>
           <LayerGameScreen
-            key={sc.game}
+            key={`${sc.game}-${restartN}`}
+            onRestart={restart}
             layer={sc.layer}
             game={sc.kind}
             mode={sc.mode}
@@ -334,7 +345,7 @@ export default function App() {
     case 'capitals-learn':
       content = (
         <Suspense fallback={<MapLoading />}>
-          <CapitalsLearnScreen layer={screen.layer} settings={data.settings} onHome={home} />
+          <CapitalsLearnScreen key={restartN} onRestart={restart} layer={screen.layer} settings={data.settings} onHome={home} />
         </Suspense>
       );
       break;
@@ -350,7 +361,12 @@ export default function App() {
       content = (
         <Suspense fallback={<MapLoading text="Getting the cards…" />}>
           <MathPlayScreen
-            key={sc.game}
+            key={`${sc.game}-${restartN}`}
+            onRestart={() => {
+              // Same cards, new order; setup choices and saved mastery stay as they are.
+              setScreen({ ...sc, ids: shuffle(sc.ids) });
+              restart();
+            }}
             kind={sc.kind}
             ids={sc.ids}
             math={math}
@@ -397,6 +413,8 @@ export default function App() {
       content = (
         <Suspense fallback={<MapLoading />}>
           <CanadaScreen
+            key={restartN}
+            onRestart={restart}
             data={data}
             onHome={home}
             // Back lands on Northern America with Canada still picked.

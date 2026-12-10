@@ -18,7 +18,7 @@ let latest: SavedData = emptyData();
 function Harness({ initial, tour }: { initial: SavedData; tour?: RegionId }) {
   const [data, setData] = useState(initial);
   latest = data;
-  return <LearnScreen data={data} update={(fn) => setData((d) => fn(d))} onHome={() => {}} initialTour={tour} onPlay={() => {}} />;
+  return <LearnScreen data={data} update={(fn) => setData((d) => fn(d))} onHome={() => {}} onRestart={() => {}} initialTour={tour} onPlay={() => {}} />;
 }
 
 function setup(keepNames: boolean, tour?: RegionId, regionColors = true) {
@@ -118,7 +118,7 @@ describe('Learn "Keep names on the map"', () => {
 describe('Learn → US counties', () => {
   it('after picking a state, a big button opens its counties (only when the app provides it)', () => {
     const onCounties = vi.fn();
-    view = render(<LearnScreen data={emptyData()} update={() => {}} onHome={() => {}} initialTour="southwest" onPlay={() => {}} onCounties={onCounties} />);
+    view = render(<LearnScreen data={emptyData()} update={() => {}} onHome={() => {}} onRestart={() => {}} initialTour="southwest" onPlay={() => {}} onCounties={onCounties} />);
     const c = view.container;
     expect(button(c, /Counties in/)).toBeUndefined(); // nothing picked yet
     click(button(c, /Let's go/));

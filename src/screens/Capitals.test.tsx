@@ -28,7 +28,7 @@ function Game({ layer, mode, scope = 'all', test = false }: { layer: AnyLayer; m
   const [p, setP] = useState(emptyLayerProgress());
   store = p;
   return (
-    <LayerGameScreen layer={layer} game="capitals" mode={mode} scopeId={scope} practice={false} test={test} settings={DEFAULT_SETTINGS} progress={p} updateProgress={(fn) => setP((x) => fn(x))} onHome={() => {}} onFinish={() => {}} />
+    <LayerGameScreen layer={layer} game="capitals" mode={mode} scopeId={scope} practice={false} test={test} settings={DEFAULT_SETTINGS} progress={p} updateProgress={(fn) => setP((x) => fn(x))} onHome={() => {}} onRestart={() => {}} onFinish={() => {}} />
   );
 }
 

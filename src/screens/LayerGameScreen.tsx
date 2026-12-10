@@ -58,6 +58,7 @@ export interface LayerGameProps {
   progress: LayerProgress;
   updateProgress: (fn: (p: LayerProgress) => LayerProgress) => void;
   onHome: () => void;
+  onRestart: () => void;
   onFinish: (s: RoundSummary) => void;
 }
 
@@ -73,7 +74,7 @@ function distractorsFor(layer: AnyLayer, scopeIds: readonly string[], allIds: re
 }
 
 /** Find It / Name It (Quiz, Practice or Test) on the World or Canada map. Same rules as the US game. */
-export function LayerGameScreen({ layer, game = 'places', mode, scopeId, practice, test = false, settings, progress, updateProgress, onHome, onFinish }: LayerGameProps) {
+export function LayerGameScreen({ layer, game = 'places', mode, scopeId, practice, test = false, settings, progress, updateProgress, onHome, onRestart, onFinish }: LayerGameProps) {
   const capitals = game === 'capitals';
   const cfg = layerConfig(layer);
   const scope = scopeOf(cfg, scopeId);
@@ -293,6 +294,8 @@ export function LayerGameScreen({ layer, game = 'places', mode, scopeId, practic
     <main className="flex h-full flex-col">
       <TopBar
         onHome={test ? () => setQuitOpen(true) : onHome}
+        onRestart={onRestart}
+        hasProgress={round.index > 0 || round.results.length > 0 || round.triesUsed > 0 || round.hintsUsed > 0 || named.length > 0}
         right={
           <>
             <div className="hidden flex-col items-center gap-1 sm:flex">

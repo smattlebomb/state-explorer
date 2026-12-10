@@ -70,7 +70,7 @@ function Game({ layer, mode, scope, practice = false, test = false, onFinish }: 
   const [p, setP] = useState(emptyLayerProgress());
   store = p;
   return (
-    <LayerGameScreen layer={layer} mode={mode} scopeId={scope} practice={practice} test={test} settings={DEFAULT_SETTINGS} progress={p} updateProgress={(fn) => setP((x) => fn(x))} onHome={() => {}} onFinish={onFinish} />
+    <LayerGameScreen layer={layer} mode={mode} scopeId={scope} practice={practice} test={test} settings={DEFAULT_SETTINGS} progress={p} updateProgress={(fn) => setP((x) => fn(x))} onHome={() => {}} onRestart={() => {}} onFinish={onFinish} />
   );
 }
 

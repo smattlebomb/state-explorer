@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { RestartButton } from './Restart';
 
 type Variant = 'primary' | 'secondary' | 'success' | 'ghost';
 
@@ -41,12 +42,26 @@ export function IconButton({ label, children, className = '', ...rest }: ButtonH
   );
 }
 
-export function TopBar({ onHome, children, right }: { onHome: () => void; children: ReactNode; right?: ReactNode }) {
+/** `onRestart` (play screens only) adds the ↺ Restart button right of Home; `hasProgress` makes it confirm first. */
+export function TopBar({
+  onHome,
+  onRestart,
+  hasProgress = false,
+  children,
+  right,
+}: {
+  onHome: () => void;
+  onRestart?: () => void;
+  hasProgress?: boolean;
+  children: ReactNode;
+  right?: ReactNode;
+}) {
   return (
     <header className="flex items-center gap-3 px-3 pt-3 pb-2">
       <IconButton label="Home" onClick={onHome}>
         🏠
       </IconButton>
+      {onRestart && <RestartButton hasProgress={hasProgress} onRestart={onRestart} />}
       <div className="min-w-0 flex-1 text-center">{children}</div>
       <div className="flex shrink-0 items-center gap-2">{right}</div>
     </header>
